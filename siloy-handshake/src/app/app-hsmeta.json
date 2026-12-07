@@ -1,0 +1,28 @@
+{
+  "uid": "siloy_handshake_app",
+  "type": "app",
+  "config": {
+    "name": "Siloy Handshake",
+    "description": "Introduction book and call diary: log who introduced you to whom and create one call task linked to both contacts.",
+    "distribution": "private",
+    "auth": {
+      "type": "static",
+      "redirectUrls": [],
+      "requiredScopes": [
+        "crm.objects.contacts.read",
+        "crm.objects.contacts.write",
+        "crm.objects.owners.read"
+      ],
+      "optionalScopes": [],
+      "conditionallyRequiredScopes": []
+    },
+    "permittedUrls": {
+      "fetch": ["https://api.hubapi.com"],
+      "iframe": [],
+      "img": []
+    },
+    "support": {
+      "supportEmail": "alan.parley@prosperohub.com"
+    }
+  }
+}
