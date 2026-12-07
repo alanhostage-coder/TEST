@@ -10,7 +10,9 @@
       "requiredScopes": [
         "oauth",
         "crm.objects.custom.read",
-        "crm.objects.companies.read"
+        "crm.objects.companies.read",
+        "crm.objects.contacts.read",
+        "crm.objects.deals.read"
       ],
       "optionalScopes": [],
       "conditionallyRequiredScopes": []
