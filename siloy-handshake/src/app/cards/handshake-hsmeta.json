@@ -1,0 +1,1 @@
+{"uid":"siloy_handshake_card","type":"card","config":{"name":"Siloy Handshake","description":"Introduction book and call diary","location":"crm.record.tab","entrypoint":"/app/cards/Handshake.jsx","objectTypes":["contacts","companies","deals"]}}
