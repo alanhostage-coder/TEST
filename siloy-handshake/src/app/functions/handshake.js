@@ -31,16 +31,19 @@ async function execute(p,owner,api){
   }
   throw Error('Unsupported action');
 }
-exports.main=async context=>{
+exports.main=async (context={})=>{
+  // Internal app function, same token model as Siloy Notes. Not a public endpoint.
+  const token=process.env.PRIVATE_APP_ACCESS_TOKEN;
+  if(!token)return {statusCode:503,body:{ok:false,error:'App access token is missing. Install this app.'}};
+  const params=context.parameters||{};
+  // Prefer the platform-supplied user; fall back to the card's signed-in user (MVP, sandbox only).
+  const userId=context.user?.id??context.userId??params.userId;
   try{
-    // This is an internal app function. Do not expose it as a public endpoint.
-    const token=process.env.PRIVATE_APP_ACCESS_TOKEN;
-    const userId=context.user?.id;
-    if(!token||!userId)throw Error('App identity unavailable');
+    if(!userId)throw Error('Signed-in user unavailable');
     const api=makeApi(token);
     const owner=await api('/crm/v3/owners/'+id(userId)+'?idProperty=userId');
     if(owner.archived)throw Error('Inactive owner');
-    return {ok:true,...await execute(context.parameters||{},owner.id,api)};
-  }catch(e){return {ok:false,error:e.message};}
+    return {statusCode:200,body:{ok:true,...await execute(params,owner.id,api)}};
+  }catch(e){return {statusCode:400,body:{ok:false,error:String(e.message||e).slice(0,260)}};}
 };
 exports.taskPayload=taskPayload;exports.execute=execute;

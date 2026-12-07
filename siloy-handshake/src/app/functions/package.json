@@ -1,6 +1,7 @@
 {
   "name": "siloy-handshake-functions",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
-  "dependencies": {}
+  "main": "handshake.js",
+  "engines": {"node": ">=22"}
 }
