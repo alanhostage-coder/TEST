@@ -16,6 +16,10 @@ async function execute(p,owner,api){
     const r=await api('/crm/v3/objects/contacts/search','POST',{query:q,limit:15,properties:['firstname','lastname','email','company']});
     return {contacts:r.results.map(c=>({id:c.id,label:name(c.properties)+(c.properties.company?' · '+c.properties.company:'')+(c.properties.email?' · '+c.properties.email:'')}))};
   }
+  if(p.action==='contact'){
+    const c=await api('/crm/v3/objects/contacts/'+id(p.contactId)+'?properties=firstname,lastname,email,company');
+    return {contact:{id:String(c.id),label:name(c.properties)+(c.properties.company?' · '+c.properties.company:'')}};
+  }
   if(p.action==='create'){
     const [referrer,target]=await Promise.all([p.referrer,p.target].map(x=>api('/crm/v3/objects/contacts/'+id(x)+'?properties=firstname,lastname,email,company')));
     return {task:await api('/crm/v3/objects/tasks','POST',taskPayload({referrer,target,notes:p.notes,due:p.due,owner}))};
