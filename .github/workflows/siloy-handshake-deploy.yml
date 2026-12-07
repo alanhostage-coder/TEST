@@ -4,25 +4,55 @@ on:
     branches: [main]
     paths: ['siloy-handshake/**', '.github/workflows/siloy-handshake-deploy.yml']
   workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: siloy-handshake-149783010
+  cancel-in-progress: true
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: siloy-handshake
+    timeout-minutes: 15
+    env:
+      HUBSPOT_ACCOUNT_ID: '149783010'
+      HUBSPOT_PERSONAL_ACCESS_KEY: ${{ secrets.HUBSPOT_149783010_PERSONAL_ACCESS_KEY || secrets.HUBSPOT_PERSONAL_ACCESS_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
-      - run: node test.js
-      - name: Stop if the HubSpot key secret is missing
-        env:
-          KEY: ${{ secrets.HUBSPOT_PERSONAL_ACCESS_KEY }}
-        run: '[ -n "$KEY" ] || { echo "Add the HUBSPOT_PERSONAL_ACCESS_KEY repo secret, then re-run."; exit 1; }'
-      - run: npm i -g @hubspot/cli@latest
-      - name: Upload project (auto-deploys on success)
-        env:
-          HUBSPOT_ACCOUNT_ID: "149783010"
-          HUBSPOT_PERSONAL_ACCESS_KEY: ${{ secrets.HUBSPOT_PERSONAL_ACCESS_KEY }}
-        run: hs project upload --use-env --force-create
+          node-version: '22'
+      - name: Assert the approved portal and credential
+        run: |
+          test "$HUBSPOT_ACCOUNT_ID" = '149783010'
+          test -n "$HUBSPOT_PERSONAL_ACCESS_KEY" || { echo "::error::HubSpot key secret missing"; exit 1; }
+      - name: Unit tests
+        working-directory: siloy-handshake
+        run: node test.js
+      - name: Upload Siloy Handshake
+        uses: HubSpot/hubspot-project-actions/project-upload@v1.1.0
+        with:
+          project_dir: './siloy-handshake'
+          account_id: '149783010'
+          personal_access_key: ${{ secrets.HUBSPOT_149783010_PERSONAL_ACCESS_KEY || secrets.HUBSPOT_PERSONAL_ACCESS_KEY }}
+      - name: Deploy latest build
+        uses: HubSpot/hubspot-project-actions/project-deploy@v1.1.0
+        with:
+          project_dir: './siloy-handshake'
+          deploy_latest_build: true
+          account_id: '149783010'
+          personal_access_key: ${{ secrets.HUBSPOT_149783010_PERSONAL_ACCESS_KEY || secrets.HUBSPOT_PERSONAL_ACCESS_KEY }}
+      - name: Install if necessary and verify scopes
+        working-directory: siloy-handshake
+        run: |
+          set -euo pipefail
+          npm install -g @hubspot/cli@8.18.0 --no-audit --no-fund >/dev/null 2>&1
+          for attempt in 1 2 3 4; do
+            if printf 'y\n' | timeout 70s script -q -e -c "hs project install-app --use-env" /dev/null; then break; fi
+            if [ "$attempt" -eq 4 ]; then echo "::error::App installation failed"; exit 1; fi
+            sleep 25
+          done
+          hs project app-install-status --use-env --json > "$RUNNER_TEMP/app-status.json"
+          cat "$RUNNER_TEMP/app-status.json"
+          grep -Eq '"isInstalled"\s*:\s*true' "$RUNNER_TEMP/app-status.json"
+          grep -Eq '"isInstalledWithCurrentScopes"\s*:\s*true' "$RUNNER_TEMP/app-status.json"
+          echo "SUCCESS: Siloy Handshake deployed and installed in 149783010"
