@@ -50,3 +50,11 @@ export function nextMondayUK(nowMs) {
   d.setUTCDate(d.getUTCDate() + add);
   return ukFormat(d.toISOString().slice(0, 10));
 }
+export function ukHHMM(ms) {
+  const d = new Date(ms + (isBST(ms) ? 3600e3 : 0));
+  return String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0');
+}
+// Move a call to another UK day, keeping its UK time of day.
+export function moveCallISO(currentMs, newUkDate) {
+  return ukWallClockToISO(ukToISODate(newUkDate), ukHHMM(currentMs));
+}

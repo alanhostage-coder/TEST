@@ -4,7 +4,7 @@ import {
   LoadingSpinner, Flex, Tile, Tag, Tooltip, Image, Statistics, StatisticsItem
 } from '@hubspot/ui-extensions';
 import {
-  ukToISODate, ukWallClockToISO, ukDateLabel, ukDayKey, addDaysUK, nextMondayUK
+  ukToISODate, ukWallClockToISO, ukDateLabel, ukDayKey, addDaysUK, nextMondayUK, moveCallISO
 } from './handshake-dates';
 
 const HEADER_URL = 'https://raw.githubusercontent.com/alanhostage-coder/TEST/refs/heads/main/siloy-handshake/src/app/cards/assets/siloy-handshake-header.svg';
@@ -59,6 +59,7 @@ const STATUS_TAG = {
 };
 
 function ContactPicker({ label, hint, value, onPick, recordContact, disabled }) {
+  // recordContact is null when the record's contact is already used in the other step.
   const [q, setQ] = useState('');
   const [options, setOptions] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -68,20 +69,21 @@ function ContactPicker({ label, hint, value, onPick, recordContact, disabled }) 
     setBusy(true); setError('');
     try {
       const r = await call({ action: 'contacts', query: q });
+      if (r.contacts.length === 1) { onPick(r.contacts[0]); setOptions([]); setQ(''); return; }
       setOptions(r.contacts);
       if (!r.contacts.length) setError('No contacts match "' + q.trim() + '".');
     } catch (e) { setError(e.message); } finally { setBusy(false); }
   };
   if (value) {
-    return <Flex direction="column" gap="extra-small">
+    return <Tile compact><Flex direction="column" gap="extra-small">
       <Text format={{ fontWeight: 'demibold' }}>{label}</Text>
       <Flex direction="row" gap="small" align="center" wrap="wrap">
         <Tag variant="success">{value.label}</Tag>
         <Button size="extra-small" variant="secondary" disabled={disabled} onClick={() => { onPick(null); setOptions([]); }}>Change</Button>
       </Flex>
-    </Flex>;
+    </Flex></Tile>;
   }
-  return <Flex direction="column" gap="extra-small">
+  return <Tile compact><Flex direction="column" gap="extra-small">
     <Text format={{ fontWeight: 'demibold' }}>{label}</Text>
     <Text variant="microcopy">{hint}</Text>
     {recordContact ? (
@@ -90,7 +92,7 @@ function ContactPicker({ label, hint, value, onPick, recordContact, disabled }) 
       </Button>
     ) : null}
     <Flex direction="row" gap="small" align="end">
-      <Input name={label + '-search'} label="" placeholder="Search name or email" value={q} onChange={setQ} disabled={disabled} />
+      <Input name={label + '-search'} label="" placeholder="Search name or email" value={q} onInput={setQ} onChange={setQ} disabled={disabled} />
       <Button size="small" onClick={search} disabled={busy || disabled}>{busy ? 'Searching…' : 'Find'}</Button>
     </Flex>
     {error ? <Text variant="microcopy">{error}</Text> : null}
@@ -99,7 +101,7 @@ function ContactPicker({ label, hint, value, onPick, recordContact, disabled }) 
         options={options.map(c => ({ label: c.label, value: c.id }))}
         onChange={v => { const c = options.find(o => o.id === v); if (c) onPick(c); }} />
     ) : null}
-  </Flex>;
+  </Flex></Tile>;
 }
 
 function Handshake({ context, addAlert }) {
@@ -154,7 +156,11 @@ function Handshake({ context, addAlert }) {
     if (s === 'today') counts.today++;
   }
   counts.due = counts.overdue + counts.today;
+  const involves = t => isContact && String(t.properties.hs_task_body || '').includes('(' + recordId + ')');
+  counts.with = tasks.filter(involves).length;
+  const filters = isContact ? [{ key: 'with', label: 'With this contact' }, ...FILTERS] : FILTERS;
   const visible = tasks.filter(t => {
+    if (filter === 'with') return involves(t);
     const s = status(t, todayKey);
     if (filter === 'open') return s !== 'completed';
     if (filter === 'due') return s === 'overdue' || s === 'today';
@@ -176,10 +182,18 @@ function Handshake({ context, addAlert }) {
     inFlight.current = true; setSaving(true); setIssue('');
     try {
       const r = await call({ action: 'create', referrer: referrer.id, target: target.id, notes, due });
+      const targetName = target.label.split(' · ')[0], referrerName = referrer.label.split(' · ')[0];
+      const optimistic = { id: String(r.task.id), properties: {
+        hs_task_subject: PREFIX + 'Call ' + targetName, hs_task_status: 'NOT_STARTED',
+        hs_timestamp: new Date(due).toISOString(),
+        hs_task_body: '<p><strong>Introduced by:</strong> ' + referrerName + ' (' + referrer.id + ')</p><p><strong>Introducing you to:</strong> ' + targetName + ' (' + target.id + ')</p><p><strong>What was agreed:</strong> ' + notes.trim().replace(/[<>&]/g, '') + '</p>',
+        ...(r.task.properties || {}) } };
+      setTasks(old => [optimistic, ...old.filter(t => String(t.id) !== optimistic.id)]
+        .sort((a, b) => Date.parse(a.properties.hs_timestamp) - Date.parse(b.properties.hs_timestamp)));
+      setFilter('open');
       setReceipt({ id: r.task.id, target: target.label.split(' · ')[0], referrer: referrer.label.split(' · ')[0], when: ukDateLabel(Date.parse(due)) });
       reset(); setComposerOpen(false);
       addAlert({ type: 'success', title: 'Introduction saved', message: 'A call task is on your list and linked to both contacts.' });
-      void load();
     } catch (e) {
       setIssue(e.message + ' Check your task list before trying again, so you don’t create a duplicate.');
       addAlert({ type: 'danger', title: 'Introduction not saved', message: e.message });
@@ -191,10 +205,26 @@ function Handshake({ context, addAlert }) {
     setCompleting(t.id);
     try {
       await call({ action: 'complete', taskId: t.id });
+      setTasks(old => old.map(x => x.id === t.id ? { ...x, properties: { ...x.properties, hs_task_status: 'COMPLETED' } } : x));
       addAlert({ type: 'success', title: 'Call marked complete', message: t.properties.hs_task_subject.replace(PREFIX, '') });
-      await load();
     } catch (e) {
       addAlert({ type: 'danger', title: 'Could not complete the call', message: e.message });
+    } finally { setCompleting(''); }
+  };
+
+  const reschedule = async (t, ukNewDate, label) => {
+    if (completing) return;
+    const newDue = moveCallISO(Date.parse(t.properties.hs_timestamp), ukNewDate);
+    if (!newDue) return;
+    setCompleting(t.id);
+    try {
+      await call({ action: 'reschedule', taskId: t.id, due: newDue });
+      const iso = new Date(newDue).toISOString();
+      setTasks(old => old.map(x => x.id === t.id ? { ...x, properties: { ...x.properties, hs_timestamp: iso } } : x)
+        .sort((a, b) => Date.parse(a.properties.hs_timestamp) - Date.parse(b.properties.hs_timestamp)));
+      addAlert({ type: 'success', title: 'Call moved', message: 'Now ' + ukDateLabel(Date.parse(iso)) + ' (UK). ' + label });
+    } catch (e) {
+      addAlert({ type: 'danger', title: 'Could not move the call', message: e.message });
     } finally { setCompleting(''); }
   };
 
@@ -235,14 +265,13 @@ function Handshake({ context, addAlert }) {
 
     {composerOpen ? <Tile>
       <Heading>Log an introduction</Heading>
-      <Text variant="microcopy">Three quick steps: who made the introduction, who you’re meeting, and when you’ll call.</Text>
-      <Divider />
+      <Text variant="microcopy">Who made the introduction, who you’re calling, when, and what was agreed.</Text>
       <ContactPicker label="1 · Introduced by" hint="The person who made the introduction."
-        value={referrer} onPick={setReferrer} recordContact={recordContact} disabled={saving} />
+        value={referrer} onPick={setReferrer} recordContact={recordContact && target?.id !== recordContact.id ? recordContact : null} disabled={saving} />
       <ContactPicker label="2 · Introducing you to" hint="The person you’ll call."
-        value={target} onPick={setTarget} recordContact={recordContact} disabled={saving} />
+        value={target} onPick={setTarget} recordContact={recordContact && referrer?.id !== recordContact.id ? recordContact : null} disabled={saving} />
       {sameContact ? <Text variant="microcopy">Pick two different people.</Text> : null}
-      <Divider />
+      <Tile compact>
       <Text format={{ fontWeight: 'demibold' }}>3 · When will you call?</Text>
       <Flex direction="row" gap="small" wrap="wrap">
         <Button size="extra-small" variant="secondary" onClick={() => setUkDate(addDaysUK(Date.now(), 1))}>Tomorrow</Button>
@@ -250,11 +279,12 @@ function Handshake({ context, addAlert }) {
         <Button size="extra-small" variant="secondary" onClick={() => setUkDate(nextMondayUK(Date.now()))}>Next Monday</Button>
       </Flex>
       <Flex direction="row" gap="small" wrap="wrap">
-        <Input name="callDate" label="Date (dd/mm/yyyy)" value={ukDate} onChange={setUkDate} disabled={saving} />
+        <Input name="callDate" label="Date (dd/mm/yyyy)" value={ukDate} onInput={setUkDate} onChange={setUkDate} disabled={saving} />
         <Select name="callTime" label="Time (UK)" options={TIMES} value={time} onChange={setTime} disabled={saving} />
       </Flex>
       {ukDate && !isoDate ? <Text variant="microcopy">Use dd/mm/yyyy, for example 14/12/2026.</Text> : null}
-      <TextArea name="agreed" label="What was agreed?" rows={3} value={notes} onChange={setNotes} disabled={saving}
+      </Tile>
+      <TextArea name="agreed" label="4 · What was agreed?" rows={3} value={notes} onInput={setNotes} onChange={setNotes} disabled={saving}
         placeholder="e.g. Sam suggested we talk about their HubSpot AI review before January." />
       {ready ? <Tile compact>
         <Text format={{ fontWeight: 'demibold' }}>Ready to save</Text>
@@ -274,7 +304,7 @@ function Handshake({ context, addAlert }) {
         <Button size="small" variant="secondary" onClick={() => load()} disabled={loading}>{loading ? 'Refreshing…' : 'Refresh'}</Button>
       </Flex>
       <Flex direction="row" gap="small" wrap="wrap">
-        {FILTERS.map(f => <Button key={f.key} size="small" variant={filter === f.key ? 'primary' : 'secondary'}
+        {filters.map(f => <Button key={f.key} size="small" variant={filter === f.key ? 'primary' : 'secondary'}
           onClick={() => { setFilter(f.key); setExpanded(false); }}>{f.label} ({counts[f.key]})</Button>)}
       </Flex>
       {loading && !tasks.length ? <LoadingSpinner label="Loading your calls" /> : null}
@@ -294,8 +324,13 @@ function Handshake({ context, addAlert }) {
           <Text variant="microcopy">{ukDateLabel(Date.parse(t.properties.hs_timestamp))} (UK){by ? ' · Introduced by ' + by : ''}</Text>
           {what ? <Text>{what}</Text> : null}
           <Flex direction="row" gap="small" align="center" wrap="wrap">
+            {s !== 'completed' ? <Button size="small" variant="primary" disabled={!!completing}
+              onClick={() => complete(t)}>{completing === t.id ? 'Updating…' : 'Mark call complete'}</Button> : null}
             {s !== 'completed' ? <Button size="small" variant="secondary" disabled={!!completing}
-              onClick={() => complete(t)}>{completing === t.id ? 'Completing…' : 'Mark call complete'}</Button> : null}
+              overlay={<Tooltip>Same time, the next day after today or the current call date, whichever is later.</Tooltip>}
+              onClick={() => { const base = Math.max(Date.now(), Date.parse(t.properties.hs_timestamp)); reschedule(t, addDaysUK(base, 1), ''); }}>+1 day</Button> : null}
+            {s !== 'completed' ? <Button size="small" variant="secondary" disabled={!!completing}
+              onClick={() => reschedule(t, nextMondayUK(Math.max(Date.now(), Date.parse(t.properties.hs_timestamp))), '')}>Next Monday</Button> : null}
             <Link href={taskUrl(t.id)}>Open task</Link>
           </Flex>
         </React.Fragment>;
