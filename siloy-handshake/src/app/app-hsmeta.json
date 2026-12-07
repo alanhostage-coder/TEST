@@ -2,13 +2,13 @@
   "uid": "siloy_handshake_app",
   "type": "app",
   "config": {
-    "name": "Siloy Handshake",
+    "name": "Siloy Handshake by Siloy UKI",
     "description": "Introduction book and call diary: log who introduced you to whom and create one call task linked to both contacts.",
     "distribution": "private",
     "auth": {
       "type": "static",
-      "redirectUrls": [],
       "requiredScopes": [
+        "oauth",
         "crm.objects.contacts.read",
         "crm.objects.contacts.write",
         "crm.objects.owners.read"
@@ -17,12 +17,14 @@
       "conditionallyRequiredScopes": []
     },
     "permittedUrls": {
-      "fetch": ["https://api.hubapi.com"],
+      "fetch": [],
       "iframe": [],
       "img": []
     },
     "support": {
-      "supportEmail": "alan.parley@prosperohub.com"
+      "supportEmail": "support@prosperohub.com",
+      "documentationUrl": "https://developers.hubspot.com/docs/apps/developer-platform/add-features/ui-extensibility/overview",
+      "supportUrl": "https://siloy.com/companies/uk-i"
     }
   }
 }
