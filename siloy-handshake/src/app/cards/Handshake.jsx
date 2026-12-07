@@ -206,6 +206,7 @@ function Handshake({ context, addAlert }) {
     try {
       await call({ action: 'complete', taskId: t.id });
       setTasks(old => old.map(x => x.id === t.id ? { ...x, properties: { ...x.properties, hs_task_status: 'COMPLETED' } } : x));
+      setReceipt(r => r && String(r.id) === String(t.id) ? { ...r, done: true } : r);
       addAlert({ type: 'success', title: 'Call marked complete', message: t.properties.hs_task_subject.replace(PREFIX, '') });
     } catch (e) {
       addAlert({ type: 'danger', title: 'Could not complete the call', message: e.message });
@@ -222,6 +223,7 @@ function Handshake({ context, addAlert }) {
       const iso = new Date(newDue).toISOString();
       setTasks(old => old.map(x => x.id === t.id ? { ...x, properties: { ...x.properties, hs_timestamp: iso } } : x)
         .sort((a, b) => Date.parse(a.properties.hs_timestamp) - Date.parse(b.properties.hs_timestamp)));
+      setReceipt(r => r && String(r.id) === String(t.id) ? { ...r, when: ukDateLabel(Date.parse(iso)) } : r);
       addAlert({ type: 'success', title: 'Call moved', message: 'Now ' + ukDateLabel(Date.parse(iso)) + ' (UK). ' + label });
     } catch (e) {
       addAlert({ type: 'danger', title: 'Could not move the call', message: e.message });
@@ -254,7 +256,7 @@ function Handshake({ context, addAlert }) {
     </Flex>
 
     {receipt ? <Tile>
-      <Tag variant="success">Introduction saved</Tag>
+      <Tag variant="success">{receipt.done ? 'Call completed' : 'Introduction saved'}</Tag>
       <Heading>Call {receipt.target}</Heading>
       <Text>Introduced by {receipt.referrer}. Call booked for {receipt.when} (UK).</Text>
       <Flex direction="row" gap="small" wrap="wrap">
