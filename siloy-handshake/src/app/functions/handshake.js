@@ -33,6 +33,13 @@ async function execute(p,owner,api){
     if(String(t.properties.hubspot_owner_id)!==String(owner)||!t.properties.hs_task_subject?.startsWith(PREFIX))throw Error('Not your Handshake task');
     return {task:await api(path,'PATCH',{properties:{hs_task_status:'COMPLETED'}})};
   }
+  if(p.action==='reschedule'){
+    if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?(?:Z|[+-]\d{2}:\d{2})$/.test(String(p.due))||!Number.isFinite(Date.parse(p.due)))throw Error('Provide an ISO date with timezone');
+    const path='/crm/v3/objects/tasks/'+id(p.taskId);const t=await api(path+'?properties='+fields.join(','));
+    if(String(t.properties.hubspot_owner_id)!==String(owner)||!t.properties.hs_task_subject?.startsWith(PREFIX))throw Error('Not your Handshake task');
+    if(t.properties.hs_task_status==='COMPLETED')throw Error('This call is already complete');
+    return {task:await api(path,'PATCH',{properties:{hs_timestamp:new Date(p.due).toISOString()}})};
+  }
   throw Error('Unsupported action');
 }
 exports.main=async (context={})=>{
