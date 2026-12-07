@@ -1,5 +1,6 @@
 import React,{useEffect,useState} from 'react';
-import {Button,Divider,Flex,Heading,Link,Select,Text,Tile,hubspot} from '@hubspot/ui-extensions';
+import {Button,Divider,Flex,Heading,Image,Link,Select,Tag,Text,Tile,hubspot} from '@hubspot/ui-extensions';
+const HEADER_URL='https://raw.githubusercontent.com/alanhostage-coder/TEST/refs/heads/main/siloy-brand/siloy-revenue-intelligence-header.svg';
 import {PageTitle} from '@hubspot/ui-extensions/pages';
 type Risk='high'|'medium'|'low';
 type Deal={id:string;name:string;amount:number;stage:string;pipeline:string;priority:number;level:Risk;
@@ -37,11 +38,12 @@ export const OverviewPage=()=>{
   const highValue=high.reduce((s,d)=>s+d.amount,0);
   return <Flex direction="column" gap="md">
     <PageTitle>Siloy Revenue Intelligence</PageTitle>
+    <Image src={HEADER_URL} alt="Siloy Revenue Intelligence" width={520}/>
     <Text>Commercial decisions. Grounded in your CRM.</Text>
     <Flex direction="row" gap="sm">
-      <Tile><Heading>Find</Heading><Text>Prospect coverage · Planned</Text></Tile>
-      <Tile><Heading>Insight</Heading><Text>Pipeline patterns · Planned</Text></Tile>
-      <Tile><Heading>Action</Heading><Text>Deal triage · Available</Text></Tile>
+      <Tile><Heading>Find</Heading><Text>Prospect coverage</Text><Tag variant="default">Planned</Tag></Tile>
+      <Tile><Heading>Insight</Heading><Text>Pipeline patterns</Text><Tag variant="default">Planned</Tag></Tile>
+      <Tile><Heading>Action</Heading><Text>Deal triage</Text><Tag variant="success">Available</Tag></Tile>
     </Flex>
     <Divider/>
     <Heading>Action · Live Triage</Heading>
