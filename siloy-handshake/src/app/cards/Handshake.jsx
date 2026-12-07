@@ -1,16 +1,18 @@
 import React,{useState,useEffect} from 'react';
 import {hubspot,Text,Heading,Button,Input,TextArea,Select,Flex,Divider,Alert} from '@hubspot/ui-extensions';
-hubspot.extend(()=> <Handshake/>);
+hubspot.extend(({context})=> <Handshake userId={context?.user?.id}/>);
+let currentUserId;
 const call=async parameters=>{
- const result=await hubspot.serverless('siloy_handshake_service',{parameters});
- const data=result.response??result;
+ const result=await hubspot.serverless('siloy_handshake_service',{parameters:{...parameters,userId:currentUserId}});
+ const data=(result&&(result.body||result.response?.body||result.response))||result||{};
  if(!data.ok)throw Error(data.error||'Handshake request failed');return data;
 };
 function ContactPicker({label,value,setValue}){
  const [q,setQ]=useState(''),[options,setOptions]=useState([]),[error,setError]=useState('');
  return <Flex direction="column" gap="small"><Input name={label} label={label+' — search name or email'} value={q} onChange={setQ}/><Button onClick={async()=>{try{setError('');const r=await call({action:'contacts',query:q});setOptions(r.contacts.map(c=>({label:c.label,value:c.id})));}catch(e){setError(e.message);}}}>Find contacts</Button>{error&&<Text>{error}</Text>}{options.length>0&&<Select name={label+'-selected'} label={label} options={options} value={value} onChange={setValue}/>}</Flex>;
 }
-function Handshake(){
+function Handshake({userId}){
+ currentUserId=userId;
  const [referrer,setReferrer]=useState(''),[target,setTarget]=useState(''),[notes,setNotes]=useState(''),[due,setDue]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState(''),[tasks,setTasks]=useState([]),[after,setAfter]=useState(null),[view,setView]=useState('open');
  const load=async(cursor=null)=>{const r=await call({action:'list',after:cursor});setTasks(old=>cursor?[...old,...r.tasks]:r.tasks);setAfter(r.after);};
  const run=async fn=>{setBusy(true);setError('');setMessage('');try{await fn();}catch(e){setError(e.message);}finally{setBusy(false);}};
