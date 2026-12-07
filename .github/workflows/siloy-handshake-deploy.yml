@@ -27,7 +27,7 @@ jobs:
           test -n "$HUBSPOT_PERSONAL_ACCESS_KEY" || { echo "::error::HubSpot key secret missing"; exit 1; }
       - name: Unit tests
         working-directory: siloy-handshake
-        run: node test.js
+        run: node test.js && node test-dates.mjs
       - name: Upload Siloy Handshake
         uses: HubSpot/hubspot-project-actions/project-upload@v1.1.0
         with:
