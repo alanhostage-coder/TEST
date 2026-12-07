@@ -24,6 +24,10 @@ jobs:
           test "$(node -p "require('./hsproject.json').platformVersion")" = '2026.03'
           node --test tests/*.test.cjs
           for file in src/app/functions/*.js src/app/functions/lib/*.cjs; do node --check "$file"; done
+          # HubSpot runs each function as a single file: bundles must be current and self-contained.
+          bash scripts-bundle.sh
+          git diff --exit-code -- src/app/functions || { echo "::error::Run scripts-bundle.sh and commit the bundled functions"; exit 1; }
+          for f in src/app/functions/*.js; do d=$(mktemp -d); cp "$f" "$d/file.js"; (cd "$d" && node -e "if(typeof require('./file.js').main!=='function')process.exit(1)"); done
           node - <<'NODE'
           const m=require('./deploy/deployment-manifest.json');
           if (m.target_portal_id!=='149783010'||m.distribution.production_allowed!==false) throw new Error('Unsafe deployment target');
