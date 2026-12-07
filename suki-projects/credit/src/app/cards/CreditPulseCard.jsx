@@ -5,9 +5,11 @@ const unwrap = r => r && (r.body || r) || {};
 const HEADER_URL = 'https://raw.githubusercontent.com/alanhostage-coder/TEST/refs/heads/main/siloy-brand/siloy-credit-heatmap-header.svg';
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const shortDate = s => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || '')); return m ? Number(m[3]) + ' ' + MONTHS[Number(m[2]) - 1] + ' ' + m[1] : ''; };
+const KEY_LABELS = { this_month: 'This month', last_month: 'Last month', last_90_days: 'Last 90 days', '90d': 'Last 90 days', '30d': 'Last 30 days' };
 const periodLabel = x => {
   const range = x.periodStart && x.periodEnd ? shortDate(x.periodStart) + ' – ' + shortDate(x.periodEnd) : '';
-  return [x.periodKey, range].filter(Boolean).join(' · ') || 'No period';
+  const key = x.periodKey ? (KEY_LABELS[x.periodKey] || x.periodKey.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase())) : '';
+  return [key, range].filter(Boolean).join(' · ') || 'No period';
 };
 const HEAT_TAG = { critical: 'error', hot: 'warning', warm: 'info', cool: 'success', normal: 'success' };
 const heatLabel = h => h && h !== 'unknown' ? h.charAt(0).toUpperCase() + h.slice(1) : 'Unknown';
