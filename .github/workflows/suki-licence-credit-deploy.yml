@@ -5,6 +5,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: suki-licence-credit-149783010
+  cancel-in-progress: true
 jobs:
   deploy:
     strategy:
@@ -59,9 +62,16 @@ jobs:
       - name: Check installation status
         working-directory: suki-projects/${{ matrix.app }}
         run: hs project app-install-status --use-env --json || test "$?" -eq 2
-      - name: Install and check status
+      - name: Install (or reinstall for new scopes) and verify
         working-directory: suki-projects/${{ matrix.app }}
         run: |
-          if hs project app-install-status --use-env --json; then exit 0; fi
-          printf 'y\n' | timeout 90s script -q -e -c 'hs project install-app --use-env' /dev/null || true
-          hs project app-install-status --use-env --json
+          set -uo pipefail
+          test "$HUBSPOT_ACCOUNT_ID" = '149783010'
+          current() { hs project app-install-status --use-env --json > "$RUNNER_TEMP/status.json" 2>/dev/null; jq -e '.accountId == 149783010 and .isInstalled == true and .isInstalledWithCurrentScopes == true' "$RUNNER_TEMP/status.json" >/dev/null; }
+          if current; then echo "Installed with current scopes"; exit 0; fi
+          for attempt in 1 2 3 4; do
+            printf 'y\n' | timeout 90s script -q -e -c 'hs project install-app --use-env' /dev/null || true
+            if current; then echo "Installed with current scopes after attempt $attempt"; cat "$RUNNER_TEMP/status.json"; exit 0; fi
+            sleep 25
+          done
+          cat "$RUNNER_TEMP/status.json"; echo "::error::App not installed with current scopes in 149783010"; exit 1
