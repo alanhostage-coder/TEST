@@ -1,0 +1,28 @@
+name: Deploy Siloy Handshake to HubSpot
+on:
+  push:
+    branches: [main]
+    paths: ['siloy-handshake/**', '.github/workflows/siloy-handshake-deploy.yml']
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: siloy-handshake
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node test.js
+      - name: Stop if the HubSpot key secret is missing
+        env:
+          KEY: ${{ secrets.HUBSPOT_PERSONAL_ACCESS_KEY }}
+        run: '[ -n "$KEY" ] || { echo "Add the HUBSPOT_PERSONAL_ACCESS_KEY repo secret, then re-run."; exit 1; }'
+      - run: npm i -g @hubspot/cli@latest
+      - name: Upload project (auto-deploys on success)
+        env:
+          HUBSPOT_ACCOUNT_ID: "149783010"
+          HUBSPOT_PERSONAL_ACCESS_KEY: ${{ secrets.HUBSPOT_PERSONAL_ACCESS_KEY }}
+        run: hs project upload --use-env --force-create
