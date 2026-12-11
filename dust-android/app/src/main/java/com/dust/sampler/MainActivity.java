@@ -81,7 +81,7 @@ public class MainActivity extends Activity {
   }catch(Exception ignored){}
  }
  void citizen(String q,String mode,List<JSONObject> list)throws Exception{
-  String[] slugs=mode.equals("archive")?new String[]{"loc-tony-schwartz","loc-national-screening-room"}:new String[]{"loc-fma","loc-jukebox-jazz","loc-jukebox-blues","loc-jukebox-popular"};
+  String[] slugs=mode.endsWith("archive")?new String[]{"loc-tony-schwartz","loc-national-screening-room"}:new String[]{"loc-fma","loc-jukebox-jazz","loc-jukebox-blues","loc-jukebox-popular"};
   String slug=slugs[new Random().nextInt(slugs.length)],page="https://citizen-dj.labs.loc.gov/"+slug+"/use/";
   String html=new String(get(page,8*1024*1024),StandardCharsets.UTF_8);
   Matcher m=Pattern.compile("(?is)<h4\\b[^>]*>(.*?)</h4>(.*?)(?=<h4\\b|$)").matcher(html);List<JSONObject> matches=new ArrayList<>();
@@ -89,7 +89,7 @@ public class MainActivity extends Activity {
    while(a.find()){String url=clean(a.group(1));if(clean(a.group(2)).equalsIgnoreCase("download")&&url.contains("s3.amazonaws.com")&&url.matches("(?i).*\\.(mp3|wav|ogg)(\\?.*)?$"))add(matches,title,"See collection/item","Citizen DJ free-to-use (check item rights)",page,url,page,"Citizen DJ / Library of Congress");}
   }
   Collections.shuffle(matches);for(JSONObject x:matches){for(String word:q.toLowerCase(Locale.ROOT).split(" ")){if(x.optString("title").toLowerCase(Locale.ROOT).contains(word)){list.add(x);break;}}}
-  if(list.isEmpty())list.addAll(matches.subList(0,Math.min(10,matches.size())));
+  if(list.isEmpty()&&!mode.startsWith("theme_"))list.addAll(matches.subList(0,Math.min(10,matches.size())));
  }
  JSONObject search(String q,String mode)throws Exception{
   if(q==null||q.isEmpty())q="jazz";if(mode==null)mode="boom";q=q.substring(0,Math.min(q.length(),100));
