@@ -2,6 +2,6 @@ plugins { id 'com.android.application' }
 android {
  namespace 'com.dust.sampler'
  compileSdk 35
- defaultConfig { applicationId 'com.dust.sampler.parley.fx'; minSdk 29; targetSdk 34; versionCode 5; versionName '0.5.0' }
+ defaultConfig { applicationId 'com.dust.sampler.parley.cabinet'; minSdk 29; targetSdk 34; versionCode 6; versionName '0.6.0' }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
