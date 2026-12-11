@@ -1,0 +1,2 @@
+# DUST Android
+A compact Android-native port with six online discovery pads, Wikimedia Commons, Internet Archive and Citizen DJ, loop BPM estimation, pitch/reverse and WAV/ZIP attribution exports. No import feature. Search labels are not stem separation. Source rights labels must be verified. Build the debug APK via the DUST Android APK workflow. Requires Android 10+. Network catalogues and phone playback need device testing.

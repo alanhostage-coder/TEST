@@ -1,1 +1,0 @@
-{"uid":"siloy_handshake_service","type":"app-function","config":{"entrypoint":"/app/functions/handshake.js","secretKeys":[]}}

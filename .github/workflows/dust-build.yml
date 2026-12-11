@@ -2,7 +2,6 @@ name: DUST Android APK
 on:
   push:
     branches: [dust-android]
-    paths: ['dust-android/**']
   workflow_dispatch:
 permissions:
   contents: read
