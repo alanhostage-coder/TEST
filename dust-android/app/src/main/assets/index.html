@@ -5,7 +5,7 @@
 <button id="roll" class="primary">⚄ ROLL THE CRATE</button><div id="status">Ready. DUST finds the audio for you.</div><div id="grid"></div><div class="row" style="margin-top:10px"><button id="all">▶ PLAY ALL</button><button id="stop">■ STOP</button><button id="pack">↓ EXPORT ZIP</button></div><p class="foot">Source-labelled CC0, public domain, CC BY and Citizen DJ material. Verify source rights and underlying compositions before releasing. Search-based instrument suggestions, not separated stems. No importing.</p>
 <script>
 const $=id=>document.getElementById(id), modes={boom:[['Drums','drum break','funk drums','drum loop'],['Bass','bass guitar','upright bass'],['Keys','jazz piano','electric piano'],['Horns','jazz trumpet','saxophone'],['Strings / guitar','jazz guitar','soul guitar'],['Wildcard','soul jazz','funk']],house:[['Drums','disco drums','drum loop'],['Bass','funk bass','bass guitar'],['Keys','electric piano','organ'],['Horns','brass','trumpet'],['Strings / guitar','disco guitar','strings'],['Wildcard','disco','funk music']],archive:[['Voices','historical speech','radio speech'],['Street','street ambience','crowd'],['Machines','machine sound','factory'],['Nature','rain','bird song'],['Transport','steam train','railway'],['Vintage','old radio','historical recording']]};
-modes.rare=modes.boom;modes.trip=modes.boom;modes.chaos=modes.house;
+modes.rare=[['Drums','jazz funk drums','percussion'],['Bass','jazz bass','double bass'],['Keys','jazz organ','vibraphone'],['Horns','jazz saxophone','trumpet'],['Strings / guitar','jazz guitar','sitar'],['Wildcard','jazz funk','library music']];modes.trip=[['Drums','slow drum break','drum loop'],['Bass','bass guitar','double bass'],['Keys','piano','organ'],['Horns','muted trumpet','saxophone'],['Strings / guitar','psychedelic guitar','cello'],['Wildcard','field recording','soul jazz']];modes.chaos=[modes.boom[0],modes.house[1],modes.rare[2],modes.trip[3],modes.house[4],modes.archive[5]];
 let pads=Array.from({length:6},(_,i)=>({i,locked:false,rev:false,pitch:0,gain:0.8,loading:false})),ctx,playing=[],busy=false;
 function audio(){if(!ctx)ctx=new AudioContext();ctx.resume();return ctx}
 function tempo(){return Math.max(50,Math.min(190,+$('bpm').value||90))}
@@ -18,7 +18,7 @@ function analysis(b){
  let best=0,lag=0;for(let k=32;k<=100;k++){let v=0,s=0,t=0;for(let i=k;i<n;i++){v+=env[i]*env[i-k];s+=env[i]**2;t+=env[i-k]**2}let score=v/Math.sqrt(s*t+1e-12);if(score>best){best=score;lag=k}}
  return {bpm:best>.12?Math.round(6000/lag):tempo(),conf:best,start:Math.min(start,Math.max(0,b.duration-1))};
 }
-function process(p){const b=p.raw,c=audio(),rate=(p.info.bpm/tempo())*2**(p.pitch/12),secs=60/tempo()*4*(+$('bars').value),n=Math.max(1,Math.round(secs*b.sampleRate)),out=c.createBuffer(Math.min(b.numberOfChannels,2),n,b.sampleRate),start=Math.floor(p.info.start*b.sampleRate),avail=Math.max(1,b.length-start);
+function process(p){const b=p.raw,c=audio(),rate=(tempo()/p.info.bpm)*2**(p.pitch/12),secs=60/tempo()*4*(+$('bars').value),n=Math.max(1,Math.round(secs*b.sampleRate)),out=c.createBuffer(Math.min(b.numberOfChannels,2),n,b.sampleRate),start=Math.floor(p.info.start*b.sampleRate),avail=Math.max(1,b.length-start);
  for(let ch=0;ch<out.numberOfChannels;ch++){let src=b.getChannelData(ch),d=out.getChannelData(ch);for(let i=0;i<n;i++){let k=(i*rate)%avail;if(p.rev)k=avail-1-k;let x=start+Math.floor(k),f=k%1;let fade=Math.min(1,i/100,(n-i-1)/100);d[i]=(src[x]*(1-f)+src[Math.min(b.length-1,x+1)]*f)*fade*p.gain}}
  return out;
 }
