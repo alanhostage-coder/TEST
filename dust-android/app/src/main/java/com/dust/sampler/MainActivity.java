@@ -35,6 +35,7 @@ public class MainActivity extends Activity {
     Uri u=r.getUrl();if(!"dust.local".equals(u.getHost())||!"https".equals(u.getScheme()))return reply("text/plain",403,new byte[0]);
     try{
      if("/".equals(u.getPath()))return new WebResourceResponse("text/html","UTF-8",getAssets().open("index.html"));
+     if("/fx.js".equals(u.getPath()))return new WebResourceResponse("application/javascript","UTF-8",getAssets().open("fx.js"));
      if("/search".equals(u.getPath()))return reply("application/json",200,search(u.getQueryParameter("q"),u.getQueryParameter("mode")).toString().getBytes(StandardCharsets.UTF_8));
      if(u.getPath()!=null&&u.getPath().startsWith("/audio/")){String url=audio.get(u.getPath().substring(7));if(url!=null)return reply("application/octet-stream",200,get(url,LIMIT));}
      return reply("text/plain",404,new byte[0]);
