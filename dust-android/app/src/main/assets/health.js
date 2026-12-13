@@ -1,0 +1,9 @@
+
+// Diagnostics run only while the user opens the panel; no permanent polling.
+const health=document.createElement('details');health.style.cssText='margin:12px 0;padding:9px;border:1px solid #9d682e;border-radius:8px;background:#231323;color:#e7c58c';
+health.innerHTML='<summary style="font-weight:bold">ENGINE HEALTH / DIAGNOSTICS</summary><pre id="healthOut" style="white-space:pre-wrap;font:11px/1.6 monospace"></pre><button id="healthReset">RESET COUNTERS</button><p style="font-size:10px">Estimated retained PCM only; not total phone RAM or measured CPU. Skipped steps indicate a late scheduler.</p>';
+$('crate').appendChild(health);let healthTimer=null;
+function updateHealth(){if(!health.open||document.hidden||pageIndex!==0)return;let bytes=0;for(let p of pads)for(let b of new Set([p.raw,p.loopCache]))if(b)bytes+=b.length*b.numberOfChannels*4;let seconds=running?Math.floor((performance.now()-perf.started)/1000):0;let heap=performance.memory?'\nJS heap: '+Math.round(performance.memory.usedJSHeapSize/1048576)+' MB (estimate)':'';$('healthOut').textContent='Audio: '+(ctx?ctx.state:'not started')+'\nTransport: '+(running?'running '+seconds+'s':'stopped')+'\nPlaying pads: '+voices.size+' / 6\nLive machine voices: '+synths.size+' / 64\nPeak machine voices: '+perf.peakVoices+'\nRetained sample PCM: '+(bytes/1048576).toFixed(1)+' MB\nSkipped steps: '+perf.skipped+'\nLongest skipped interval: '+Math.round(perf.maxLag*1000)+' ms\nFX processing: '+(fxNodes?'active / tail':'dry bypass')+heap}
+health.ontoggle=()=>{clearInterval(healthTimer);healthTimer=null;if(health.open){updateHealth();healthTimer=setInterval(updateHealth,1000)}};
+$('healthReset').onclick=()=>{perf.skipped=0;perf.maxLag=0;perf.peakVoices=synths.size;updateHealth()};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&running){stop();status('Transport paused while app was in background. Tap RUN to resume.')}else updateHealth()});
