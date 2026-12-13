@@ -19,8 +19,8 @@ import java.util.regex.*;
 import java.util.zip.*;
 
 public class MainActivity extends Activity {
- final Map<String,String> audio=new ConcurrentHashMap<>();
- final int LIMIT=24*1024*1024;
+ final Map<String,String> audio=Collections.synchronizedMap(new LinkedHashMap<String,String>(384,.75f,true){@Override protected boolean removeEldestEntry(Map.Entry<String,String> e){return size()>384;}});
+ final int LIMIT=12*1024*1024;
  WebView web;
  @Override public void onCreate(Bundle b){
   super.onCreate(b);
@@ -50,7 +50,7 @@ public class MainActivity extends Activity {
  byte[] get(String url,int limit)throws Exception{
   URL u=new URL(url);for(int i=0;i<6;i++){
    if(!allowed(u))throw new IOException("Unapproved source");
-   HttpURLConnection c=(HttpURLConnection)u.openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(12000);c.setReadTimeout(18000);c.setRequestProperty("User-Agent","DUSTSampler/0.3 (personal audio discovery)");
+   HttpURLConnection c=(HttpURLConnection)u.openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(12000);c.setReadTimeout(18000);c.setRequestProperty("User-Agent","DUSTSampler/0.7 (personal audio discovery)");
    try{int code=c.getResponseCode();if(code>=300&&code<400){u=new URL(u,c.getHeaderField("Location"));continue;}if(code!=200)throw new IOException("HTTP "+code);if(c.getContentLengthLong()>limit)throw new IOException("File too large");
     try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buf=new byte[16384];int n;while((n=in.read(buf))!=-1){if(out.size()+n>limit)throw new IOException("File too large");out.write(buf,0,n);}return out.toByteArray();}
    }finally{c.disconnect();}
@@ -61,8 +61,7 @@ public class MainActivity extends Activity {
  static String val(JSONObject x,String k){JSONObject y=x.optJSONObject(k);return y==null?"":y.optString("value");}
  static String rights(String s){String x=s.toLowerCase(Locale.ROOT);if(x.matches(".*(by-nc|by-nd|by-sa|noncommercial|non-commercial|no derivatives|sharealike).*"))return "";if(x.contains("publicdomain/zero")||x.startsWith("cc0"))return "CC0";if(x.contains("publicdomain/mark")||x.equals("public domain"))return "Public domain (source label)";if(x.contains("licenses/by/")||x.matches("cc by( [0-9.]+)?"))return "CC BY";return "";}
  void add(List<JSONObject> list,String title,String author,String license,String licenseUrl,String url,String page,String provider)throws Exception{
-  if(!allowed(new URL(url)))return;String id=UUID.nameUUIDFromBytes(url.getBytes(StandardCharsets.UTF_8)).toString();audio.put(id,url);
-  list.add(new JSONObject().put("id",id).put("title",clean(title)).put("author",clean(author)).put("license",license).put("licenseUrl",licenseUrl).put("source",page).put("provider",provider).put("url",url));
+  if(!allowed(new URL(url)))return;String id=UUID.nameUUIDFromBytes(url.getBytes(StandardCharsets.UTF_8)).toString();list.add(new JSONObject().put("id",id).put("title",clean(title)).put("author",clean(author)).put("license",license).put("licenseUrl",licenseUrl).put("source",page).put("provider",provider).put("url",url));
  }
  void commons(String q,List<JSONObject> list)throws Exception{
   JSONObject j=json("https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch="+enc(q+" filetype:audio")+"&gsrnamespace=6&gsrlimit=30&prop=imageinfo&iiprop=url%7Csize%7Cmime%7Cextmetadata&iiextmetadatafilter=LicenseShortName%7CLicenseUrl%7CArtist&format=json&formatversion=2");
@@ -99,7 +98,7 @@ public class MainActivity extends Activity {
   try{commons(q,list);}catch(Exception e){errors.put("Commons: "+e.getMessage());}
   try{if(list.size()<12)archive(q,list);}catch(Exception e){errors.put("Archive: "+e.getMessage());}
   try{if(list.size()<5)citizen(q,mode,list);}catch(Exception e){errors.put("Citizen DJ: "+e.getMessage());}
-  Collections.shuffle(list);JSONArray out=new JSONArray();Set<String> seen=new HashSet<>();for(JSONObject x:list){if(seen.add(x.getString("id")))out.put(x);if(out.length()>=30)break;}
+  Collections.shuffle(list);JSONArray out=new JSONArray();Set<String> seen=new HashSet<>();for(JSONObject x:list){if(seen.add(x.getString("id"))){out.put(x);audio.put(x.getString("id"),x.getString("url"));}if(out.length()>=30)break;}
   return new JSONObject().put("items",out).put("errors",errors);
  }
  public class Exporter {
